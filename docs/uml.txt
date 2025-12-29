@@ -1,0 +1,244 @@
+@startuml
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam nodesep 80
+skinparam ranksep 60
+
+' ==========================================
+' LEGEND
+' ==========================================
+legend top left
+    <b>C-UML Legend</b>
+    |= Sym |= Meaning |
+    | <size:10><&file></size> | <b>Module</b> (.c/.h pair) |
+    | <size:10><&code></size> | <b>Struct</b> (typedef) |
+    | <size:10><&list></size> | <b>Enum</b> (typedef) |
+end legend
+
+' ==========================================
+' PACKAGE: TERMINAL SYSTEM
+' ==========================================
+package "Terminal System" {
+    class "<&file> Terminal" as tsl_terminal <<module>> {
+        == Public (.h) ==
+        ' No user accesible
+        == Private (.c) ==
+        + void tsl_clear_screen()
+        + void tsl_start_tui()
+        + void tsl_exit_tui()
+        - void enter_tui_mode(bool show_cursor)
+        - void exit_tui_mode()
+        - void move_cursor(int x, int y)
+    }
+}
+
+' ==========================================
+' PACKAGE: TESSELA SYSTEM
+' ==========================================
+package "Tessela System" {
+    class "<&file> Tessela" as tsl_core <<module>> {
+        == Public (.h) ==
+        ' Main functions
+        + void tsl_init()
+        + void tsl_loop()
+        + void tsl_quit()
+        == Private (.c) ==
+    }
+}
+
+' ==========================================
+' PACKAGE: WIDGET STYLES
+' ==========================================
+package "Widget Styles" {
+    class "<&file> Styles" as Styles <<module>> {
+        == Public (.h) ==
+        ' Color functions
+        + tsl_color_t tsl_color_from_hex(char *hex_string)
+        + tsl_color_t tsl_color_from_rgb(char r, char g, char b)
+        
+        ' Create structs
+        + tsl_style_t* tsl_create_style(tsl_color_t bg, tsl_color_t fg, uint32_t text_flags, tsl_color_t bd, uint32_t bd_flags, horizontal_alignment_t h, horizontal_alignment_h v)
+
+        ' Destroy structs
+        + int tsl_destroy_style(tsl_style_t *style)
+    }
+
+    class "<&code> tsl_style_t" as tsl_style_t <<struct>> {
+        + int refcount
+        + tsl_color_t bg_color
+        + tsl_color_t fg_color
+        + uint32_t text_flags
+        + tsl_color_t bd_color
+        + uint32_t bd_flags
+        + horizontal_alignment_t h_align
+        + vertical_alignment_t v_align
+    }
+
+    together {
+        class "<&code> tsl_color_t" as tsl_color_t <<struct>> {
+            + char r
+            + char g
+            + char b
+        }
+        
+        class "text_flags_t" as text_flags_t <<enum>> {
+            + TEXT_NONE
+            + TEXT_BOLD
+            + TEXT_ITALIC
+            + TEXT_UNDERLINE
+            + TEXT_INVERSE
+            + TEXT_STRIKETHROUGH
+        }
+    }
+    
+    together {
+        class "border_flags_t" as border_flags_t <<enum>> {
+            + BORDER_NONE
+            + BORDER_TOP
+            + BORDER_RIGHT
+            + BORDER_BOTTOM
+            + BORDER_LEFT
+            + BORDER_ALL
+        }
+    }
+
+    together {
+        enum "<&list> horizontal_alignment_t" as horizontal_alignment_t <<enum>> {
+            LEFT_ALIGN
+            CENTER_ALIGN
+            RIGHT_ALIGN
+        }
+        enum "<&list> vertical_alignment_t" as vertical_alignment_t <<enum>> {
+            TOP_ALIGN
+            MIDDLE_ALIGN
+            BOTTOM_ALIGN
+        }
+    }
+
+    ' Relationships
+    tsl_style_t *-up- "3" tsl_color_t : uses
+    tsl_style_t *-right- text_flags_t : uses flags
+    tsl_style_t *-down- border_flags_t : uses flags
+    
+    tsl_style_t *-left- "1" horizontal_alignment_t
+    tsl_style_t *-- "1" vertical_alignment_t
+}
+
+' ==========================================
+' PACKAGE: UI WIDGETS
+' ==========================================
+package "UI Widgets Manipulation" {
+    
+    class "<&file> Widgets" as Widgets <<module>> {
+        == Public (.h) ==
+        ' Add boxes/windows
+        + tsl_box_t *tsl_create_window(int x, int y, int w, int h, tsl_style_t *style)
+        + tsl_box_t *tsl_add_box(tsl_box_t *parent, int x, int y, int w, int h, tsl_style_t *style)
+        
+        ' Remove boxes/windows
+        + int tsl_box_destroy(tsl_box_t *box)
+
+        ' Box interactions
+        + int tsl_resize(tsl_box_t *box, int w, int h)
+        + int tsl_move(tsl_box_t *box, int x, int y)
+        + int tsl_box_clear(tsl_box_t *box)
+        
+        ' Drawing functions
+        + int tsl_draw_box(tsl_box_t *box)
+        
+        ' Setters
+        + int tsl_set_box_text(tsl_box_t *box, const char *text);
+        + int tsl_set_box_style(tsl_box_t *box, tsl_style_t *style)
+        
+        ' Event Wrappers
+        + int tsl_add_mouse_event(...)
+        + int tsl_add_input_event(...)
+        + int tsl_remove_mouse_event(...)
+        + int tsl_remove_input_event(...)
+    }
+
+    class "<&code> tsl_box_t" as tsl_box_t <<struct>> {
+        + int x, y
+        + int absx, absy
+        + int width, height
+        + char *text
+        + tsl_style_t *style
+        + tsl_events_t events
+        ' Navigation
+        + tsl_box_t *parent
+        + tsl_box_t *prev
+        + tsl_box_t *next
+        + tsl_box_list_t children
+    }
+
+    class "<&code> tsl_box_list_t" as tsl_box_list_t <<struct>> {
+        + tsl_box_t *head
+        + tsl_box_t *tail
+    }
+
+    ' Relationships
+    tsl_box_t *-- tsl_box_list_t : children
+    tsl_box_list_t o-right- tsl_box_t : head/tail
+    tsl_box_t --> tsl_box_t : parent / prev / next
+    Widgets ..> tsl_box_t : manages
+}
+
+' ==========================================
+' PACKAGE: EVENTS
+' ==========================================
+package "Widget Events" {
+    class "<&file> Events" as Events <<module>> {
+        == Public (.h) ==
+        ' Typedefs only in header
+    }
+    
+    together {
+        enum "<&list> tsl_mouse_event_type_t" as tsl_mouse_event_type_t <<enum>> {
+            EVENT_CLICK
+            EVENT_HOVER_ENTER
+            EVENT_HOVER_LEAVE
+        }
+
+        class "tsl_event_mouse_t" as tsl_event_mouse_t <<(T,#FF7700) typedef>> {
+            void (*)(tsl_box_t *box, int x, int y)
+        }
+        
+        class "tsl_event_input_t" as tsl_event_input_t <<(T,#FF7700) typedef>> {
+            void (*)(tsl_box_t *box, char c)
+        }
+    }
+    
+    class "<&code> tsl_events_t" as tsl_events_t <<struct>> {
+        + tsl_event_input_t on_input
+        + tsl_event_mouse_t on_click
+        + tsl_event_mouse_t on_hover
+        + tsl_event_mouse_t on_leave
+    }
+    
+    Events --> tsl_mouse_event_type_t : defines
+    tsl_events_t -up-> tsl_event_mouse_t : contains
+    tsl_events_t -up-> tsl_event_input_t : contains
+}
+
+' ==========================================
+' GLOBAL LAYOUT & CROSS-LINKS
+' ==========================================
+
+' 1. Cross-module dependencies
+tsl_box_t *-- tsl_style_t : style
+tsl_box_t *-- tsl_events_t : events (value)
+
+' 2. Layout Enforcement
+' Row 1: Core (Left) --- Styles (Right)
+tsl_terminal -[hidden]right- tsl_style_t
+
+' Row 2: Widgets (Left) --- Events (Right)
+tsl_style_t -[hidden]down---> tsl_box_t
+tsl_terminal -[hidden]down-> tsl_box_t
+
+' Horizontal connection
+tsl_box_t -[hidden]right- tsl_events_t
+
+@enduml
