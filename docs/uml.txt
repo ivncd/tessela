@@ -23,14 +23,15 @@ end legend
 package "Terminal System" {
     class "<&file> Terminal" as tsl_terminal <<module>> {
         == Public (.h) ==
-        ' No user accesible
-        == Private (.c) ==
+        + void tsl_start_tui_mode()
+        + void tsl_end_tui_mode()
         + void tsl_clear_screen()
-        + void tsl_start_tui()
-        + void tsl_exit_tui()
-        - void enter_tui_mode(bool show_cursor)
-        - void exit_tui_mode()
-        - void move_cursor(int x, int y)
+        + void tsl_set_cursor_position()
+        + void tsl_set_text_color()
+        + void tsl_set_background_color()
+        + void tsl_reset_colors()
+        == Private (.c) ==
+        
     }
 }
 
@@ -55,11 +56,11 @@ package "Widget Styles" {
     class "<&file> Styles" as Styles <<module>> {
         == Public (.h) ==
         ' Color functions
-        + tsl_color_t tsl_color_from_hex(char *hex_string)
-        + tsl_color_t tsl_color_from_rgb(char r, char g, char b)
+        + tsl_color_t tsl_color_from_hex(const char *hex_string)
+        + tsl_color_t tsl_color_from_rgb(unsigned char r, unsigned char g, unsigned char b)
         
         ' Create structs
-        + tsl_style_t* tsl_create_style(tsl_color_t bg, tsl_color_t fg, uint32_t text_flags, tsl_color_t bd, uint32_t bd_flags, horizontal_alignment_t h, horizontal_alignment_h v)
+        + tsl_style_t* tsl_create_style(tsl_color_t bg, tsl_color_t fg, uint32_t text_flags, tsl_color_t bd, uint32_t bd_flags, tsl_horizontal_alignment_t h, tsl_vertical_alignment_t v)
 
         ' Destroy structs
         + int tsl_destroy_style(tsl_style_t *style)
@@ -72,18 +73,18 @@ package "Widget Styles" {
         + uint32_t text_flags
         + tsl_color_t bd_color
         + uint32_t bd_flags
-        + horizontal_alignment_t h_align
-        + vertical_alignment_t v_align
+        + tsl_horizontal_alignment_t h_align
+        + tsl_vertical_alignment_t v_align
     }
 
     together {
         class "<&code> tsl_color_t" as tsl_color_t <<struct>> {
-            + char r
-            + char g
-            + char b
+            + unsigned char r
+            + unsigned char g
+            + unsigned char b
         }
         
-        class "text_flags_t" as text_flags_t <<enum>> {
+        class "tsl_text_flags_t" as tsl_text_flags_t <<enum>> {
             + TEXT_NONE
             + TEXT_BOLD
             + TEXT_ITALIC
@@ -94,7 +95,7 @@ package "Widget Styles" {
     }
     
     together {
-        class "border_flags_t" as border_flags_t <<enum>> {
+        class "tsl_border_flags_t" as tsl_border_flags_t <<enum>> {
             + BORDER_NONE
             + BORDER_TOP
             + BORDER_RIGHT
@@ -105,12 +106,12 @@ package "Widget Styles" {
     }
 
     together {
-        enum "<&list> horizontal_alignment_t" as horizontal_alignment_t <<enum>> {
+        enum "<&list> tsl_horizontal_alignment_t" as tsl_horizontal_alignment_t <<enum>> {
             LEFT_ALIGN
             CENTER_ALIGN
             RIGHT_ALIGN
         }
-        enum "<&list> vertical_alignment_t" as vertical_alignment_t <<enum>> {
+        enum "<&list> tsl_vertical_alignment_t" as tsl_vertical_alignment_t <<enum>> {
             TOP_ALIGN
             MIDDLE_ALIGN
             BOTTOM_ALIGN
@@ -118,12 +119,12 @@ package "Widget Styles" {
     }
 
     ' Relationships
-    tsl_style_t *-up- "3" tsl_color_t : uses
-    tsl_style_t *-right- text_flags_t : uses flags
-    tsl_style_t *-down- border_flags_t : uses flags
+    tsl_style_t *-down- "3" tsl_color_t : uses
+    tsl_style_t *-right- tsl_text_flags_t : uses flags
+    tsl_style_t *-down- tsl_border_flags_t : uses flags
     
-    tsl_style_t *-left- "1" horizontal_alignment_t
-    tsl_style_t *-- "1" vertical_alignment_t
+    tsl_style_t *-left- "1" tsl_horizontal_alignment_t
+    tsl_style_t *-- "1" tsl_vertical_alignment_t
 }
 
 ' ==========================================
@@ -134,8 +135,8 @@ package "UI Widgets Manipulation" {
     class "<&file> Widgets" as Widgets <<module>> {
         == Public (.h) ==
         ' Add boxes/windows
-        + tsl_box_t *tsl_create_window(int x, int y, int w, int h, tsl_style_t *style)
-        + tsl_box_t *tsl_add_box(tsl_box_t *parent, int x, int y, int w, int h, tsl_style_t *style)
+        + tsl_box_t *tsl_create_window(int focusable, int x, int y, int w, int h, tsl_style_t *style)
+        + tsl_box_t *tsl_add_box(tsl_box_t *parent, int focusable, int x, int y, int w, int h, tsl_style_t *style)
         
         ' Remove boxes/windows
         + int tsl_box_destroy(tsl_box_t *box)
@@ -149,14 +150,23 @@ package "UI Widgets Manipulation" {
         + int tsl_draw_box(tsl_box_t *box)
         
         ' Setters
-        + int tsl_set_box_text(tsl_box_t *box, const char *text);
+        + int tsl_set_box_text(tsl_box_t *box, char *text)
         + int tsl_set_box_style(tsl_box_t *box, tsl_style_t *style)
         
-        ' Event Wrappers
+        ' Events and focus
+        + int tsl_focus(tsl_box_t *box)
         + int tsl_add_mouse_event(...)
         + int tsl_add_input_event(...)
         + int tsl_remove_mouse_event(...)
         + int tsl_remove_input_event(...)
+        == Private (.c) ==
+        - tsl_box_list_t windows
+        - tsl_box_t *focused
+        ' Provide more types of border char, or allow user change
+        - const char *tsl_border_chars[6]
+        - int _tsl_add_box(tsl_box_t *box, tsl_box_list_t *list)
+        - int _tsl_get_border_char(tsl_box_t *box, int row, int col, int borders[4], int corners[4])
+    
     }
 
     class "<&code> tsl_box_t" as tsl_box_t <<struct>> {
@@ -166,6 +176,10 @@ package "UI Widgets Manipulation" {
         + char *text
         + tsl_style_t *style
         + tsl_events_t events
+
+        ' This will handle if it can be focused for input
+        + int focusable
+        
         ' Navigation
         + tsl_box_t *parent
         + tsl_box_t *prev
@@ -195,31 +209,50 @@ package "Widget Events" {
     }
     
     together {
+        class "tsl_event_mouse_f" as tsl_event_mouse_f <<(T,#FF7700) typedef>> {
+            void (*tsl_event_mouse_f)(tsl_box_t *box, int x, int y)
+        }
+        
         enum "<&list> tsl_mouse_event_type_t" as tsl_mouse_event_type_t <<enum>> {
             EVENT_CLICK
             EVENT_HOVER_ENTER
             EVENT_HOVER_LEAVE
         }
-
-        class "tsl_event_mouse_t" as tsl_event_mouse_t <<(T,#FF7700) typedef>> {
-            void (*)(tsl_box_t *box, int x, int y)
+    }
+    
+    together {
+        class "tsl_event_in_f" as tsl_event_in_f <<(T,#FF7700) typedef>> {
+            void (*tsl_event_in_f)(tsl_box_t *box, char c)
         }
         
-        class "tsl_event_input_t" as tsl_event_input_t <<(T,#FF7700) typedef>> {
-            void (*)(tsl_box_t *box, char c)
+        enum "<&list> tsl_event_in_type_t" as tsl_event_in_type_t <<enum>> {
+            GLOBAL_INPUT
+            FOCUSED_INPUT
         }
     }
     
+    
     class "<&code> tsl_events_t" as tsl_events_t <<struct>> {
-        + tsl_event_input_t on_input
-        + tsl_event_mouse_t on_click
-        + tsl_event_mouse_t on_hover
-        + tsl_event_mouse_t on_leave
+        + tsl_event_in_t on_input
+        + tsl_event_mouse_f on_click
+        + tsl_event_mouse_f on_hover
+        + tsl_event_mouse_f on_leave
     }
     
-    Events --> tsl_mouse_event_type_t : defines
-    tsl_events_t -up-> tsl_event_mouse_t : contains
-    tsl_events_t -up-> tsl_event_input_t : contains
+
+     
+    class "<&code> tsl_event_in_t" as tsl_event_in_t <<struct>> {
+        + tsl_event_in_type_t type
+        ' Ascii
+        + const char *valid_chars
+        + tsl_event_in_f func
+        
+    }
+    
+    
+    tsl_events_t *-- tsl_event_in_t : contains
+    tsl_events_t o-- tsl_event_mouse_f : contains
+    tsl_event_in_t o-- tsl_event_in_f : contains
 }
 
 ' ==========================================
@@ -227,7 +260,7 @@ package "Widget Events" {
 ' ==========================================
 
 ' 1. Cross-module dependencies
-tsl_box_t *-- tsl_style_t : style
+tsl_box_t o-- tsl_style_t : style
 tsl_box_t *-- tsl_events_t : events (value)
 
 ' 2. Layout Enforcement
@@ -242,3 +275,4 @@ tsl_terminal -[hidden]down-> tsl_box_t
 tsl_box_t -[hidden]right- tsl_events_t
 
 @enduml
+
