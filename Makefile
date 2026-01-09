@@ -15,7 +15,7 @@ EXAMPLE_TARGET := $(BIN_DIR)/test_example
 
 .PHONY: all clean examples
 
-all: $(TARGET)
+all: examples
 
 examples: $(EXAMPLE_TARGET)
 
