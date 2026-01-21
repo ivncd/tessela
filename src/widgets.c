@@ -168,8 +168,7 @@ int tsl_draw_box(tsl_box_t *box) {
 
 // Setters
 int tsl_set_box_text(tsl_box_t *box, const char *text) {
-  if (box->text)
-    free(box->text);
+  free(box->text);
 
   box->text = malloc(strlen(text) + 1);
   if (!box->text)
